@@ -202,7 +202,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     process.exit();
   }
   if (!demo) { backUp(store, path.join(dir, 'backups')); setInterval(() => backUp(store, path.join(dir, 'backups')), 36e5).unref(); }
-  const port = Number(process.env.PORT) || (demo ? 5181 : 5180), host = demo ? '127.0.0.1' : process.env.HOST || '127.0.0.1';
+  const port = Number(process.argv.find(a => a.startsWith('--port='))?.slice(7)) || Number(process.env.PORT) || (demo ? 5181 : 5180), host = demo ? '127.0.0.1' : process.env.HOST || '127.0.0.1';
   // A copy from just before each import, so an import can be undone (see README)
   const beforeImport = () => {
     if (demo) return;
