@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CarAdventure Inc. | Car rental in Dominica</title>
+<meta name="description" content="Rent a car in Dominica from US$53 a day. Free drop-off at the ferry terminal, GPS in every vehicle and free child seats.">
+<meta name="theme-color" content="#06564f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<a class="skip" href="#vehicles">Skip to vehicles</a>
+
+<!-- Icons -->
+<svg width="0" height="0" class="sprite" aria-hidden="true">
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7Zm0 9.6A2.6 2.6 0 1 1 12 6.400a2.600 2.600 0 0 1 0 5.200Z"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><path d="M7 2v2H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2H7ZM5 9h14v10H5V9Zm5.900 8.400 5-5-1.400-1.400-3.600 3.600-1.500-1.500L8 14.500l2.900 2.900Z"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M6.600 10.800a15 15 0 0 0 6.600 6.600l2.200-2.200a1 1 0 0 1 1-.25 11.400 11.400 0 0 0 3.600.6 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.500a1 1 0 0 1 1 1c0 1.250.2 2.450.57 3.570a1 1 0 0 1-.25 1Z"/></symbol>
+  <symbol id="i-seat" viewBox="0 0 24 24"><path d="M7 2a2 2 0 0 1 2 2l1 8h6a2 2 0 0 1 2 1.600L19 19h-9a4 4 0 0 1-4-3.400L4.800 4.400A2 2 0 0 1 7 2Zm2 18h10v2H9z"/></symbol>
+  <symbol id="i-bag" viewBox="0 0 24 24"><path d="M9 2h6a1 1 0 0 1 1 1v4h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2v1h-2v-1H8v1H6v-1a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2V3a1 1 0 0 1 1-1Zm1 2v3h4V4h-4ZM8 10v8h2v-8H8Zm6 0v8h2v-8h-2Z"/></symbol>
+  <symbol id="i-door" viewBox="0 0 24 24"><path d="M11 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 .5-1.300L10 3.500A1.500 1.500 0 0 1 11 3Zm.6 2L7 11h11V5h-6.400ZM14 13.500V15h4v-1.500h-4Z"/></symbol>
+  <symbol id="i-ac" viewBox="0 0 24 24"><path d="M11 2h2v4l2.500-1.500 1 1.700L13 8.300v2l1.700-1L18.200 7V5h2v2.900l2.500 1.400-1 1.700-3.500-.1-3.200 1.100 3.200 1.100 3.500-.1 1 1.700-2.500 1.400V19h-2v-2l-3.500-2.300-1.700-1v2l3.500 2.100-1 1.700L13 18v4h-2v-4l-2.500 1.500-1-1.700 3.500-2.100v-2l-1.700 1L5.800 17v2h-2v-2.900l-2.500-1.400 1-1.700 3.500.1L9 12l-3.200-1.100-3.500.1-1-1.700 2.500-1.400V5h2v2l3.500 2.300 1.700 1v-2L7.500 6.200l1-1.700L11 6V2Z"/></symbol>
+  <symbol id="i-car" viewBox="0 0 24 24"><path d="M6.500 5h11a2 2 0 0 1 1.900 1.400L21 11a2 2 0 0 1 1 1.700V19a1 1 0 0 1-1 1h-1.500a1 1 0 0 1-1-1v-1h-13v1a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-6.300A2 2 0 0 1 3 11l1.600-4.600A2 2 0 0 1 6.500 5Zm.3 2-1.300 4h13l-1.300-4H6.800ZM6 13a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3Zm12 0a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3Z"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="m2 21 21-9L2 3v7l14 2-14 2v7Z"/></symbol>
+</svg>
+
+<header class="hero">
+  <div class="sea" aria-hidden="true"></div>
+  <svg class="panel" viewBox="0 0 620 700" preserveAspectRatio="none" aria-hidden="true">
+    <defs><pattern id="tread" width="46" height="26" patternUnits="userSpaceOnUse"><path d="M2 20 21 6v9L2 29zM44 20 25 6v9l19 14z" fill="#d9a514"/></pattern></defs>
+    <path d="M0 0H620V664L82 699Q42 702 36 664L30 560Q24 420 0 0Z" fill="#f2c335"/>
+    <g opacity=".5"><path d="M500 0h46l58 667-46 5z" fill="url(#tread)"/></g>
+  </svg>
+
+  <div class="wrap bar">
+    <a href="#" class="logo"><img src="assets/img/logo.png" width="300" height="101" alt="CarAdventure Inc. home"></a>
+    <button class="menu-btn" aria-expanded="false" aria-controls="nav">Menu</button>
+    <nav id="nav" aria-label="Main">
+      <a href="#vehicles">Vehicles</a>
+      <a href="#how">How it works</a>
+      <a href="#included">What's included</a>
+      <a href="#questions">Contact</a>
+    </nav>
+    <a class="tel" href="tel:+17676136285" aria-label="Call 767 613 6285"><svg><use href="#i-phone"/></svg>767 613 6285</a>
+  </div>
+
+  <div class="wrap hero-body">
+    <div class="hero-copy">
+      <h1>Rent a car and see&nbsp;all of Dominica</h1>
+      <p>Choose your dates to see the total for each vehicle, from US$<span id="from-rate">53</span> a day. Drop-off at the ferry terminal is free.</p>
+    </div>
+    <div class="hero-car"><img src="assets/img/hero-dualis.webp" width="1200" height="754" alt="Black Nissan Dualis" fetchpriority="high"></div>
+
+    <form class="search" id="search" novalidate>
+      <label><svg><use href="#i-pin"/></svg><span>Pick-up location</span>
+        <select name="pickup" id="s-pickup"></select></label>
+      <label><svg><use href="#i-cal"/></svg><span>Pick-up date</span><input type="date" name="from" id="s-from"></label>
+      <label><svg><use href="#i-cal"/></svg><span>Return date</span><input type="date" name="to" id="s-to"></label>
+      <button class="btn">See prices</button>
+      <p class="msg" id="search-msg" role="status"></p>
+    </form>
+  </div>
+</header>
+
+<main>
+<section class="wrap fleet" id="vehicles">
+  <h2>Our vehicles</h2>
+  <p class="lead">Daily rates. Add your dates above to see totals.</p>
+  <div class="cards"></div>
+  <noscript>Call 767 613 6285 to book a vehicle.</noscript>
+  <p class="photo-note">Photos are illustrative; your car may look slightly different.</p>
+</section>
+
+<section class="wrap how" id="how">
+  <h2>How it works</h2>
+  <ol class="steps">
+    <li><i><svg><use href="#i-cal"/></svg></i><h3>Choose your dates</h3><p>Tell us where and when you want to pick up the car.</p></li>
+    <li><i><svg><use href="#i-car"/></svg></i><h3>Pick your vehicle</h3><p>Compare the totals and book the one that suits your trip.</p></li>
+    <li><i><svg><use href="#i-send"/></svg></i><h3>Send your request</h3><p>We reply to confirm the vehicle and the final price.</p></li>
+  </ol>
+</section>
+
+<section class="included" id="included">
+  <div class="wrap">
+    <div>
+      <h2>Included with every rental</h2>
+      <p>Arriving by ferry or by air, you can hand the car back where you leave the island.</p>
+      <dl class="drop">
+        <div><dt>Ferry terminal drop-off</dt><dd>Free</dd></div>
+        <div><dt>Airport drop-off</dt><dd>US$45</dd></div>
+      </dl>
+    </div>
+    <ul class="perks">
+      <li><h3>GPS in every vehicle</h3><p>Find the trailheads, bays and hot springs without relying on phone signal.</p></li>
+      <li><h3>Free child seats</h3><p>Baby chairs and booster seats at no extra charge. Ask when you book.</p></li>
+      <li><h3>Automatic or manual</h3><p>Tell us which you prefer to drive.</p></li>
+      <li><h3>Help at any hour</h3><p>Phone support is open 24 hours, seven days a week.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="wrap" id="questions">
+  <div class="ask">
+    <svg class="scene" viewBox="0 0 560 380" role="img" aria-label="Illustration of a yellow car on a coastal mountain road">
+      <path d="M40 210C20 90 150 20 270 40s250 40 250 170-60 140-240 140S55 330 40 210Z" fill="#dff1ea"/>
+      <circle cx="405" cy="105" r="36" fill="#f2c335"/>
+      <path d="M62 262 165 112q14-18 28 0l58 82 48-62q13-16 26 0l122 130z" fill="#2f9a77"/>
+      <path d="M165 112q14-18 28 0l30 42-22 16-20-14-24 18-18-24z" fill="#5dbb8f"/>
+      <path d="M200 262 330 176q14-8 28 0l128 86z" fill="#14745f"/>
+      <path d="M42 256h476q-6 44-40 64H84q-34-20-42-64Z" fill="#35bdaa"/>
+      <path d="M96 276h60M400 272h64M300 268h40" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+      <path d="M20 334q120-46 270-42t250 34v26H20z" fill="#2f474e"/>
+      <path d="M50 340q120-32 240-30t226 26" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="22 16"/>
+      <ellipse cx="282" cy="319" rx="112" ry="8" fill="#162a2f"/>
+      <path d="M178 306v-28q0-12 14-15l32-7 30-30q8-8 20-8h52q12 0 20 9l24 29 14 4q10 3 10 14v32q0 6-7 6H186q-8 0-8-6Z" fill="#f2c335"/>
+      <path d="M240 256l22-22q5-5 13-5h17v27zM302 229h22q8 0 13 6l17 21h-52z" fill="#eafaf6"/>
+      <path d="M178 284h14v10h-14zM382 280h12v12h-12z" fill="#fff"/><path d="M296 266h16" stroke="#a87b06" stroke-width="4" stroke-linecap="round"/>
+      <g fill="#162a2f"><circle cx="224" cy="312" r="21"/><circle cx="346" cy="312" r="21"/></g><g fill="#dfe8e6"><circle cx="224" cy="312" r="9"/><circle cx="346" cy="312" r="9"/></g>
+      <path d="M476 338q-2-74 12-122" stroke="#8a5b34" stroke-width="10" fill="none" stroke-linecap="round"/>
+      <g fill="#14745f"><path d="M488 216q-40-28-70 6 38-10 70-6zM488 216q-26-44-62-30 38 8 62 30zM488 216q0-44 36-50-20 22-36 50zM488 216q34-26 60 4-32-8-60-4zM488 216q34 4 40 40-18-26-40-40z"/></g>
+    </svg>
+    <div>
+      <h2>Still have a question?</h2>
+      <p>Call <a href="tel:+17676136285">767 613 6285</a> or <a href="tel:+17672856284">767 285 6284</a>, or write to us here.</p>
+      <form id="ask" novalidate>
+        <label>Your name<input name="name" autocomplete="name" required></label>
+        <label>Phone or email<input name="contact" required></label>
+        <label>Your question<textarea name="question" rows="3" required></textarea></label>
+        <button class="btn">Write email</button>
+        <p class="msg" role="status"></p>
+      </form>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <img src="assets/img/logo.png" width="300" height="101" alt="CarAdventure Inc." loading="lazy">
+    <address>Rose Hill, Bellevue Chopin<br>Dominica</address>
+    <p><a href="tel:+17676136285">767 613 6285</a><br><a href="tel:+17672856284">767 285 6284</a><br><a href="mailto:caradventure1@gmail.com">caradventure1@gmail.com</a></p>
+    <p>Office hours<br>Monday to Friday, 9am to 9pm<br>Saturday, 9am to 7pm</p>
+    <p class="legal">© <span id="year">2026</span> CarAdventure Inc. <a href="https://caradventureinc.com/terms/">Terms</a></p>
+  </div>
+</footer>
+
+<script src="js/catalogue.js"></script>
+<script src="js/data.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

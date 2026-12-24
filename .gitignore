@@ -1,0 +1,11 @@
+data/
+node_modules/
+
+# Customer and booking records must never be committed
+*.db
+*.db-*
+*.csv
+*.xls
+*.xlsx
+.env
+.env.*

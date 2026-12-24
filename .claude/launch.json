@@ -1,0 +1,8 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "site", "runtimeExecutable": "python", "runtimeArgs": ["-m", "http.server", "5178", "--bind", "127.0.0.1"], "port": 5178 },
+    { "name": "dashboard", "runtimeExecutable": "node", "runtimeArgs": ["--disable-warning=ExperimentalWarning", "server/server.js"], "port": 5180 },
+    { "name": "dashboard-demo", "runtimeExecutable": "node", "runtimeArgs": ["--disable-warning=ExperimentalWarning", "server/server.js", "--demo"], "port": 5181 }
+  ]
+}
