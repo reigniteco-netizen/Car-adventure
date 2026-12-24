@@ -118,7 +118,7 @@ const VIEWS = {
         ${input('licenceExpiry', 'Licence expiry date', 'type="date"')}
       </div>
       <label>Home address<textarea name="address" rows="2" maxlength="300" autocomplete="street-address">${esc(state.address)}</textarea></label>
-      ${BACKEND ? '<div id="photo"></div>' : '<p class="hint">Please bring your licence when you collect the car.</p>'}
+      <div id="photo"></div>
     </fieldset>
     ${input('arrival', 'Flight or ferry number (optional)')}
     <label>Anything else we should know? (optional)<textarea name="notes" rows="3">${esc(state.notes)}</textarea></label>
@@ -131,7 +131,7 @@ const VIEWS = {
     ${editable('Features', 'features', row('Child seats', seats()) + row('Transmission', state.gear) + row('GPS', 'Included'))}
     ${editable('Customer', 'customer', row('Name', esc(`${state.first} ${state.last}`)) + row('Email', esc(state.email)) + row('Phone', esc(state.phone))
       + (state.dob ? row('Date of birth', longDate(state.dob)) : '') + (state.address.trim() ? row('Address', esc(state.address)) : '')
-      + (licence() ? row("Driver's licence", esc(licence())) : '') + (BACKEND ? row('Licence photo', photo ? 'Added' : state.photoName ? 'Lost when the page reloaded. Choose Edit to add it again.' : 'Not added') : '')
+      + (licence() ? row("Driver's licence", esc(licence())) : '') + row('Licence photo', photo ? (BACKEND ? 'Added' : 'Ready to attach to your booking email') : state.photoName ? 'Lost when the page reloaded. Choose Edit to add it again.' : 'Not added')
       + (state.arrival.trim() ? row('Flight or ferry', esc(state.arrival)) : '') + (state.notes.trim() ? row('Notes', esc(state.notes)) : ''))}
     ${next('Confirm details')}`,
 
@@ -146,6 +146,7 @@ const VIEWS = {
     <div class="sent" role="status" hidden>
       <h3></h3>
       <p class="why"></p>
+      ${photo && !BACKEND ? savePhoto() : ''}
       <p>You can also copy the details and email them to ${EMAIL}, or call <a href="tel:+17676136285">${PHONE}</a>.</p>
       <button type="button" class="back" data-copy>Copy details</button>
     </div>`,
@@ -159,12 +160,17 @@ function drawPhoto(error = '') {
   box.innerHTML = `<p class="label" id="photo-label">Photo of your licence</p>
     ${photo ? `<img src="${photo}" alt="The licence photo you chose">` : ''}
     <div class="row"><label class="back"><input type="file" class="vh" accept="image/jpeg,image/png,image/webp" aria-describedby="photo-label err-photo">${photo ? 'Change photo' : 'Choose or take a photo'}</label>${photo ? '<button type="button" class="back" data-unphoto>Remove photo</button>' : ''}</div>
+    ${BACKEND ? '' : `<p class="hint">${photo ? "At the last step you'll attach this photo to your booking email." : 'You can also bring your licence when you collect the car.'}</p>`}
     <span class="err" id="err-photo" role="alert">${esc(error)}</span>`;
 }
 function setPhoto(data, name, error) {
   photo = data; state.photoName = name; state.confirmed = false; delete state.key;
   save(); drawStepper(); drawPhoto(error);
 }
+
+// Without our server the photo can't be sent for the customer, so they attach it to their own email
+const savePhoto = () => `<p><b>Your licence photo isn't attached yet.</b> Attach it to the email before you press send. If you just took it, save it to your device first.</p>
+  <a class="back save" href="${photo}" download="licence.jpg">Save photo</a>`;
 
 let step = -1, sent = false, reading = 0;
 const form = $('#step-form');
@@ -266,8 +272,8 @@ async function saveBooking() {
 async function sendReservation() {
   const subject = `Reservation request: ${carName(car())}, ${prettyDate('from')}`;
   if (!BACKEND && !FORM.key) {
-    openEmail(subject, details());
-    return note('One last step: press send', 'Your email app should now show the reservation. It reaches us once you press send.');
+    openEmail(subject, `${details()}${photo ? '\r\n\r\nLicence photo: please attach it to this email before you press send.' : ''}`);
+    return note(photo ? 'Two last steps: attach your photo and press send' : 'One last step: press send', 'Your email app should now show the reservation. It reaches us once you press send.');
   }
   const btn = $('.actions .btn', form);
   const controls = [...$$('button, input', form), $('#currency')];
@@ -292,6 +298,7 @@ async function sendReservation() {
     <h2 tabindex="-1">Request sent</h2>
     <p>Thank you, ${esc(state.first)}. We'll reply to <strong>${esc(email)}</strong> to confirm the ${carName(car())} and the final price. Your booking isn't confirmed until you hear from us.</p>
     <p>${booking.ref ? `Your reference is <strong>${esc(booking.ref)}</strong>. ` : ''}Need to change something? Call <a href="tel:+17676136285">${PHONE}</a>.</p>
+    ${photo && !BACKEND ? `<p><b>Your licence photo wasn't included.</b> Email it to <a href="mailto:${EMAIL}?subject=${encodeURIComponent(`Licence photo for ${state.first} ${state.last}`)}">${EMAIL}</a>, or bring your licence when you collect the car.</p>` : ''}
     <div class="actions"><button type="button" class="back" data-copy>Copy details</button><a class="btn" href="index.html">Back to homepage</a></div>`;
   drawStepper();
   $('h2', form).focus({ preventScroll: true });

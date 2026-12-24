@@ -42,6 +42,8 @@ legend{font-size:1.1rem;font-weight:500;padding:0;margin-bottom:12px}
 #photo .row label:focus-within{outline:3px solid var(--ink);outline-offset:3px}
 #photo .err{margin:0}
 
+a.back{display:inline-flex;align-items:center;text-decoration:none}
+
 .options{display:grid;gap:18px}
 .option{display:grid;grid-template-columns:230px 1fr auto;gap:26px;align-items:center;background:var(--mist);border-radius:26px;padding:18px 24px 18px 14px;border:2.5px solid transparent}
 .option.chosen{border-color:var(--sun-deep)}

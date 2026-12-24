@@ -11,7 +11,7 @@ Needs Node 24 or newer. Nothing to install.
 
 Real data is in `data/fleet.db`, with a daily copy in `data/backups` (last 14 days). It holds customer details: keep it private.
 
-Customers can add their date of birth, address and driver's licence details, with a photo, when they book. Photos are files in `data/licences`. Only signed-in staff can open them. They are not in the daily backups, so copy that folder too if you need them kept, and staff can delete each one from its reservation. Nothing is deleted automatically: agree with the client how long to keep them. If the site is hosted without this server, there is no photo upload, and typed driver details are sent by email with the booking.
+Customers can add their date of birth, address and driver's licence details, with a photo, when they book. Photos are files in `data/licences`. Only signed-in staff can open them. They are not in the daily backups, so copy that folder too if you need them kept, and staff can delete each one from its reservation. Nothing is deleted automatically: agree with the client how long to keep them. If the site is hosted without this server, typed driver details are sent by email with the booking, and the customer is asked to attach the licence photo to that email themselves.
 
 ## Moving from another system or spreadsheet
 
@@ -29,7 +29,7 @@ Not brought over: payment history (only the total paid per booking), files such 
 
 ## Going live
 
-GitHub-linked hosts that only serve pages, such as Vercel, show the website but not the dashboard, saved bookings or licence photo upload. Those need this server.
+GitHub-linked hosts that only serve pages, such as Vercel, show the website but not the dashboard, saved bookings or stored licence photos. Those need this server.
 
 ### On Render
 
