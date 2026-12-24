@@ -29,4 +29,22 @@ Not brought over: payment history (only the total paid per booking), files such 
 
 ## Going live
 
+GitHub-linked hosts that only serve pages, such as Vercel, show the website but not the dashboard, saved bookings or licence photo upload. Those need this server.
+
+### On Render
+
+`render.yaml` holds the settings: a paid web service with a 1 GB permanent disk at `/var/data`.
+
+1. Create the Render account, ideally in the client's name, and add a payment method.
+2. Choose New, then Blueprint, connect GitHub and pick this repo. Check the price shown, then apply.
+3. When the service is live, open its Logs, find the line starting `Dashboard:` and open that link to choose the staff sign-in. Do this straight away and keep the link private. It stops working once the sign-in is set up.
+4. Make a test booking with a made-up licence picture, check it in the dashboard, then press Restart service in Render and check it is still there.
+5. Point the client's web address at Render, and retire the old copy so customers don't book there.
+
+Each push to `main` runs the tests and then updates the live site, which is offline for a few seconds. Render saves a copy of the disk every day and keeps it for seven days. The copy includes licence photos, so a deleted photo can remain there until that copy expires.
+
+Never run this on a free plan or without the disk: everything would be lost at each restart.
+
+### On another host
+
 The dashboard needs a host that runs Node and keeps files between restarts, behind HTTPS. Set `HOST`, `PORT`, `DATA_DIR` (a permanent folder) and `TRUST_PROXY=1` (only when a web server in front adds HTTPS and sets `X-Forwarded-For` and `X-Forwarded-Proto`).

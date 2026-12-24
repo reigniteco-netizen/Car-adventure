@@ -7,6 +7,6 @@
     "start": "node --disable-warning=ExperimentalWarning server/server.js",
     "demo": "node --disable-warning=ExperimentalWarning server/server.js --demo",
     "reset-login": "node --disable-warning=ExperimentalWarning server/server.js --reset-login",
-    "test": "node --disable-warning=ExperimentalWarning --test server/test.js"
+    "test": "node --disable-warning=ExperimentalWarning --test server/test.js server/restart.test.js"
   }
 }

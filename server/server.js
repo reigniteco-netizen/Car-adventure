@@ -2,7 +2,8 @@
 //   npm start            real data, saved in data/fleet.db
 //   npm run demo         made-up data, kept in memory, no sign-in
 //   npm run reset-login  forget the staff sign-in, so it can be set up again
-// Settings (environment): PORT, HOST, DATA_DIR, and TRUST_PROXY=1 when behind a web server that adds HTTPS.
+// Settings (environment): PORT, HOST, DATA_DIR, TRUST_PROXY=1 when behind a web server that adds HTTPS,
+// and CLIENT_IP_HEADER when that server gives the visitor's address in its own header (on Render: cf-connecting-ip).
 import http from 'node:http';
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
 import { mkdirSync, readdirSync, existsSync, unlinkSync } from 'node:fs';
@@ -30,7 +31,7 @@ async function passwordMatches(password, saved) {
 }
 const DUMMY = await hashPassword('no such user'); // so unknown emails take as long as wrong passwords
 
-export function createApp({ store, demo = false, trustProxy = false, setupCode = randomBytes(12).toString('hex'), beforeImport = () => {} }) {
+export function createApp({ store, demo = false, trustProxy = false, ipHeader = '', setupCode = randomBytes(12).toString('hex'), beforeImport = () => {} }) {
   // Counts attempts per key inside a time window
   const attempts = new Map();
   function limit(key, max, minutes, message) {
@@ -70,7 +71,7 @@ export function createApp({ store, demo = false, trustProxy = false, setupCode =
   async function api(req, res, url) {
     const [, , area, rawId, action] = url.pathname.split('/');
     const id = area !== 'models' && /^\d+$/.test(rawId ?? '') ? Number(rawId) : rawId; // so CA-1000 + id is a sum, not joined text
-    const ip = (trustProxy && req.headers['x-forwarded-for']?.split(',').pop().trim()) || req.socket.remoteAddress;
+    const ip = (trustProxy && ipHeader && req.headers[ipHeader]) || (trustProxy && req.headers['x-forwarded-for']?.split(',').pop().trim()) || req.socket.remoteAddress;
     const route = `${req.method} ${area}`;
     if (route === 'POST bookings') limit(`book ${ip}`, 12, 60, 'Too many requests from your connection. Please call us instead.'); // before reading, as a booking can carry a photo
     const photo = route === 'POST bookings' || (route === 'POST reservations' && action === 'photo' && currentUser(req));
@@ -209,9 +210,16 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     mkdirSync(path.join(dir, 'backups'), { recursive: true });
     store.run('VACUUM INTO ?', path.join(dir, 'backups', `before-import-${now().replace(/\D/g, '')}-${randomBytes(2).toString('hex')}.db`));
   };
-  const app = createApp({ store, demo, beforeImport, trustProxy: process.env.TRUST_PROXY === '1' });
+  const app = createApp({ store, demo, beforeImport, trustProxy: process.env.TRUST_PROXY === '1', ipHeader: (process.env.CLIENT_IP_HEADER || '').toLowerCase() });
+  // Hosts ask the server to stop before each update: finish what is in progress, then close the database
+  for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => {
+    app.server.close(() => { store.db.close(); process.exit(); });
+    app.server.closeIdleConnections();
+    setTimeout(() => process.exit(), 10000).unref();
+  });
   app.server.listen(port, host, () => {
-    console.log(`Website:   http://localhost:${port}/`);
-    console.log(`Dashboard: http://localhost:${port}/admin/${app.needsSetup() ? `#setup=${app.setupCode}   (first visit: choose your sign-in here)` : ''}`);
+    const home = process.env.RENDER_EXTERNAL_URL || `http://localhost:${port}`; // Render sets its own address
+    console.log(`Website:   ${home}/`);
+    console.log(`Dashboard: ${home}/admin/${app.needsSetup() ? `#setup=${app.setupCode}   (first visit: choose your sign-in here)` : ''}`);
   });
 }
