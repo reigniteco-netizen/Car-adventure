@@ -3,6 +3,7 @@
   "configurations": [
     { "name": "site", "runtimeExecutable": "node", "runtimeArgs": ["--disable-warning=ExperimentalWarning", "server/server.js", "--demo", "--port=5178"], "port": 5178 },
     { "name": "dashboard", "runtimeExecutable": "node", "runtimeArgs": ["--disable-warning=ExperimentalWarning", "server/server.js"], "port": 5180 },
-    { "name": "dashboard-demo", "runtimeExecutable": "node", "runtimeArgs": ["--disable-warning=ExperimentalWarning", "server/server.js", "--demo"], "port": 5181 }
+    { "name": "dashboard-demo", "runtimeExecutable": "node", "runtimeArgs": ["--disable-warning=ExperimentalWarning", "server/server.js", "--demo"], "port": 5181 },
+    { "name": "vercel-demo", "runtimeExecutable": "node", "runtimeArgs": ["--disable-warning=ExperimentalWarning", "tools/vercel-demo.mjs"], "port": 5182 }
   ]
 }

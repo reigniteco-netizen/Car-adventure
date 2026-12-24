@@ -1,6 +1,6 @@
 # CarAdventure website and dashboard
 
-Needs Node 24 or newer. Nothing to install.
+Needs Node 24. Nothing to install.
 
 | Command | What it does |
 | --- | --- |
@@ -11,7 +11,7 @@ Needs Node 24 or newer. Nothing to install.
 
 Real data is in `data/fleet.db`, with a daily copy in `data/backups` (last 14 days). It holds customer details: keep it private.
 
-Customers can add their date of birth, address and driver's licence details, with a photo, when they book. Photos are files in `data/licences`. Only signed-in staff can open them. They are not in the daily backups, so copy that folder too if you need them kept, and staff can delete each one from its reservation. Nothing is deleted automatically: agree with the client how long to keep them. If the site is hosted without this server, typed driver details are sent by email with the booking, and the customer is asked to attach the licence photo to that email themselves.
+Customers can add their date of birth, address and driver's licence details, with a photo, when they book. On your own server, photos are files in `data/licences`. Only signed-in staff can open them. They are not in the daily backups, so copy that folder too if you need them kept, and staff can delete each one from its reservation. Nothing is deleted automatically: agree with the client how long to keep them. If the site is hosted without this server, typed driver details are sent by email with the booking, and the customer is asked to attach the licence photo to that email themselves.
 
 ## Moving from another system or spreadsheet
 
@@ -29,21 +29,21 @@ Not brought over: payment history (only the total paid per booking), files such 
 
 ## Going live
 
-GitHub-linked hosts that only serve pages, such as Vercel, show the website but not the dashboard, saved bookings or stored licence photos. Those need this server.
+### On Vercel
 
-### On Render
+Vercel can't keep files, so bookings, cars and licence photos are saved in an **Upstash Redis** database (`server/cloud.js`). Until both steps are done, the website still works and sends bookings by email.
 
-`render.yaml` holds the settings: a paid web service with a 1 GB permanent disk at `/var/data`.
+1. In Vercel, open the project, then Storage, and add Upstash Redis for Production only. Use a separate database for this client. Vercel adds its address and key by itself.
+2. In Settings, Environment Variables, add `ADMIN_PASSWORD` for Production: a long password not used anywhere else, at least 10 characters. Redeploy.
+3. Sign in at `/admin` with that password. All staff share it, so the history says "Staff". Changing it signs everyone out.
 
-1. Create the Render account, ideally in the client's name, and add a payment method.
-2. Choose New, then Blueprint, connect GitHub and pick this repo. Check the price shown, then apply.
-3. When the service is live, open its Logs, find the line starting `Dashboard:` and open that link to choose the staff sign-in. Do this straight away and keep the link private. It stops working once the sign-in is set up.
-4. Make a test booking with a made-up licence picture, check it in the dashboard, then press Restart service in Render and check it is still there.
-5. Point the client's web address at Render, and retire the old copy so customers don't book there.
+Things to know:
 
-Each push to `main` runs the tests and then updates the live site, which is offline for a few seconds. Render saves a copy of the disk every day and keeps it for seven days. The copy includes licence photos, so a deleted photo can remain there until that copy expires.
-
-Never run this on a free plan or without the disk: everything would be lost at each restart.
+- Each push to `main` updates the live site. Run `npm test` first.
+- `npm run vercel-demo` tries this version on your computer with a stand-in database.
+- The database is copied once a day before its first change (`car:backup:<date>`, kept 14 days) and before each import (kept 30 days). To restore, copy the value of a backup key to `car:db` and change `car:version` to any new text. Licence photos are separate (`car:photo:…`) and are not in these copies.
+- Check the Upstash plan's storage limit now and then: a licence photo takes roughly 0.2 to 1 MB. Delete old ones from their reservations.
+- Import files must be under about 4 MB.
 
 ### On another host
 

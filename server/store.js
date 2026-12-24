@@ -90,8 +90,7 @@ const cash = (n, currency) => `${currency === 'XCD' ? 'EC' : 'US'}$${(n / 100).t
 const GEARS =['Automatic', 'Manual'];
 const km = n => (n === null ? '' : `, ${n.toLocaleString('en-US')} km`);
 
-export function openStore(file, { photoDir } = {}) {
-  const photos = photoStore(photoDir);
+export function openStore(file, { photoDir, photos = photoStore(photoDir) } = {}) {
   const db = new DatabaseSync(file);
   db.exec(SCHEMA);
   const all = (sql, ...a) => db.prepare(sql).all(...a);

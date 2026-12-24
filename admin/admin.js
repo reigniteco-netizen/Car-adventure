@@ -616,6 +616,7 @@ sheet.addEventListener('close', refresh);
 
 /* ---------- Sign in ---------- */
 function showDemo() { Object.assign($('#banner'), { hidden: !demo, textContent: 'Demo with made-up cars and customers. Changes disappear when the server restarts.' }); }
+let passwordOnly = false;
 function gate(setup, message = '') {
   S = null;
   $('#app').hidden = true;
@@ -628,7 +629,7 @@ function gate(setup, message = '') {
     return;
   }
   g.innerHTML = `<form>${logo}<h1>${setup ? 'Set up the dashboard' : 'Staff sign-in'}</h1></div>
-    ${setup ? field('name', 'Your name', '', 'autocomplete="name" required') : ''}${field('email', 'Email', '', 'type="email" autocomplete="username" required')}
+    ${setup ? field('name', 'Your name', '', 'autocomplete="name" required') : ''}${passwordOnly ? '<input type="text" autocomplete="username" value="staff" hidden>' : field('email', 'Email', '', 'type="email" autocomplete="username" required')}
     ${field('password', setup ? 'Password (at least 10 characters)' : 'Password', '', `type="password" autocomplete="${setup ? 'new' : 'current'}-password" required${setup ? ' minlength="10"' : ''}`)}
     <p class="err" role="alert">${esc(message)}</p><button class="btn">${setup ? 'Create sign-in' : 'Sign in'}</button></form>`;
   $('form', g).addEventListener('submit', async e => {
@@ -647,6 +648,7 @@ async function start() {
   try {
     const s = await api('session');
     demo = s.demo;
+    passwordOnly = s.passwordOnly;
     if (!s.user) return gate(s.setup);
     S = await api('state');
     $('#gate').hidden = true;

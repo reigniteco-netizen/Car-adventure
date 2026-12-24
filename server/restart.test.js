@@ -20,7 +20,7 @@ async function freePort() {
 }
 async function start(dir, port) {
   const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', SERVER], {
-    env: { ...process.env, DATA_DIR: dir, PORT: String(port), HOST: '127.0.0.1', TRUST_PROXY: '1', CLIENT_IP_HEADER: 'cf-connecting-ip', RENDER_EXTERNAL_URL: 'https://example.test' } });
+    env: { ...process.env, DATA_DIR: dir, PORT: String(port), HOST: '127.0.0.1', TRUST_PROXY: '1', CLIENT_IP_HEADER: 'cf-connecting-ip', PUBLIC_URL: 'https://example.test' } });
   let out = '';
   child.stderr.on('data', d => { out += d; });
   await new Promise((ok, fail) => {

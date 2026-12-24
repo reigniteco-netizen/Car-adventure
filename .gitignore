@@ -9,3 +9,7 @@ node_modules/
 *.xlsx
 .env
 .env.*
+
+# Made by tools/vercel-build.mjs
+public/
+.vercel/
