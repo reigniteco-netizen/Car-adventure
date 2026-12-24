@@ -1,6 +1,8 @@
 // Database and business rules: models, vehicles, reservations and their history.
 import { DatabaseSync } from 'node:sqlite';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import path from 'node:path';
 import vm from 'node:vm';
 import { makeImport } from './import.js';
 
@@ -60,6 +62,25 @@ const cents = (v, label) => {
   need(/^\d{1,7}(\.\d{1,2})?$/.test(s) && Number(s) > 0, `Enter ${label} as a number like 250 or 250.50.`);
   return Math.round(Number(s) * 100);
 };
+// Licence photos arrive as a data: address and are always JPEG, because the pages convert them before sending
+const jpeg = v => {
+  const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/.exec(typeof v === 'string' ? v : '');
+  const bytes = Buffer.from(m?.[1] ?? '', 'base64');
+  need(bytes.length > 100 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff, 'Choose a JPG or PNG picture of the licence.');
+  need(bytes.length <= 3e6, 'That photo is too big. Choose one under 3 MB.', 413);
+  return bytes;
+};
+// Photos are separate files, so they are never copied into the daily backups and deleting one really removes it
+function photoStore(dir) {
+  const memory = new Map();
+  if (!dir) return { save: (name, bytes) => memory.set(name, bytes), read: name => memory.get(name), remove: name => memory.delete(name) };
+  const at = name => path.join(dir, name);
+  return {
+    save(name, bytes) { mkdirSync(dir, { recursive: true }); writeFileSync(at(name), bytes, { mode: 0o600 }); },
+    read(name) { try { return readFileSync(at(name)); } catch { return undefined; } },
+    remove(name) { try { unlinkSync(at(name)); } catch (e) { if (e.code !== 'ENOENT') throw e; } },
+  };
+}
 const isEmail = s => /^\S+@\S+\.\S+$/.test(s);
 
 const STATES = ['ready', 'cleaning', 'repair', 'retired'];
@@ -69,7 +90,8 @@ const cash = (n, currency) => `${currency === 'XCD' ? 'EC' : 'US'}$${(n / 100).t
 const GEARS =['Automatic', 'Manual'];
 const km = n => (n === null ? '' : `, ${n.toLocaleString('en-US')} km`);
 
-export function openStore(file) {
+export function openStore(file, { photoDir } = {}) {
+  const photos = photoStore(photoDir);
   const db = new DatabaseSync(file);
   db.exec(SCHEMA);
   const all = (sql, ...a) => db.prepare(sql).all(...a);
@@ -89,6 +111,9 @@ export function openStore(file) {
   }
 
   if (!all('PRAGMA table_info(reservations)').some(c => c.name === 'old_ref')) db.exec('ALTER TABLE reservations ADD COLUMN old_ref TEXT');
+  for (const name of ['dob', 'address', 'licence_no', 'licence_country', 'licence_expiry', 'licence_photo']) {
+    if (!all('PRAGMA table_info(reservations)').some(c => c.name === name)) db.exec(`ALTER TABLE reservations ADD COLUMN ${name} TEXT`);
+  }
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS by_old_ref ON reservations (old_ref)');
   // The first version only had a "paid" tick: turn each into a payment of the full total
   for (const r of all('SELECT * FROM reservations WHERE paid = 1')) {
@@ -107,6 +132,7 @@ export function openStore(file) {
     need(!clash, clash && `That car is already booked by ${clash.first} ${clash.last} (${ref(clash.id)}) at that time. Choose another car or change the dates.`, 409);
   }
   const ref = id => `CA-${1000 + id}`;
+  const photoName = () => `${randomBytes(16).toString('hex')}.jpg`;
 
   function price(b, model, old) {
     const same = old && old.model_id === model.id && old.currency === b.currency; // keep the rate the customer was quoted
@@ -126,6 +152,9 @@ export function openStore(file) {
       first: text(b.first, 'a first name', { required: true }), last: text(b.last, 'a last name', { required: true }),
       email: text(b.email, 'an email address', { required: web }), phone: text(b.phone, 'a phone number', { required: true, max: 40 }),
       arrival: text(b.arrival, 'the flight or ferry number'), notes: text(b.notes, 'the notes', { max: 2000 }),
+      dob: day(b.dob ?? old?.dob, 'date of birth'), address: text(b.address ?? old?.address, 'the address', { max: 300 }),
+      licence_no: text(b.licence_no ?? old?.licence_no, 'the licence number', { max: 40 }), licence_country: text(b.licence_country ?? old?.licence_country, 'the country that issued the licence', { max: 60 }),
+      licence_expiry: day(b.licence_expiry ?? old?.licence_expiry, 'licence expiry date'),
       gear: choice(b.gear || 'No preference', ['No preference', ...GEARS], 'a transmission'),
       baby: whole(b.baby, 'baby chairs', { max: 3 }) ?? 0, booster: whole(b.booster, 'booster seats', { max: 3 }) ?? 0,
       pay: choice(b.pay || 'pickup', ['pickup', 'link'], 'how the customer will pay'), currency: choice(b.currency || 'USD', ['USD', 'XCD'], 'a currency'),
@@ -134,7 +163,9 @@ export function openStore(file) {
     need(row.phone.replace(/\D/g, '').length >= 7, 'Enter a phone number with area code.');
     need(row.to_at > row.from_at, 'Choose a return time after the pick-up time.');
     need(Date.parse(row.to_at) - Date.parse(row.from_at) <= 366 * 864e5, 'Choose a return date within a year of pick-up.');
+    need(!row.dob || (row.dob > '1900' && Number(now().slice(0, 4)) - Number(row.dob.slice(0, 4)) >= 16), 'Check the year of birth.');
     if (web) {
+      need(!row.licence_expiry || row.licence_expiry >= row.to_at.slice(0, 10), 'The licence must be valid until you return the car. Check the expiry date.');
       need(model.on_site, 'Choose a vehicle.');
       need(row.from_at >= now(-15 * 6e4), 'Choose a pick-up time that is still to come.');
     }
@@ -153,8 +184,10 @@ export function openStore(file) {
     const web_key = text(b.key, 'the booking key', { required: true, max: 80 });
     let r = get('SELECT * FROM reservations WHERE web_key = ?', web_key); // a retry must not book twice
     if (!r) {
-      const id = insert('reservations', { ...readBooking(b, { web: true }), web_key, source: 'web', status: 'request', created: now() });
+      const row = readBooking(b, { web: true }), photo = b.photo ? jpeg(b.photo) : null, name = photo && photoName();
+      const id = insert('reservations', { ...row, licence_photo: name, web_key, source: 'web', status: 'request', created: now() });
       log('Website', id, null, 'Request received from the website');
+      if (photo) photos.save(name, photo);
       r = findReservation(id);
     }
     return { ref: ref(r.id), total: r.rate * r.days + r.fee, currency: r.currency };
@@ -238,6 +271,17 @@ export function openStore(file) {
       log(who, r.id, null, `${refund ? 'Refunded' : 'Received'} ${cash(amount, r.currency)}, ${method.toLowerCase()}`);
       return {};
     },
+    photo(r, b, who) {
+      const bytes = jpeg(b.photo), name = photoName();
+      photos.save(name, bytes);
+      log(who, r.id, null, r.licence_photo ? 'Licence photo replaced' : 'Licence photo added');
+      return { licence_photo: name };
+    },
+    unphoto(r, b, who) {
+      need(r.licence_photo, 'That photo was already deleted.', 404);
+      log(who, r.id, null, 'Licence photo deleted');
+      return { licence_photo: null };
+    },
     // For entries made by mistake. The entry is hidden, not erased, and the history says who did it.
     unpay(r, b, who) {
       const p = get('SELECT * FROM payments WHERE removed = 0 AND id = ? AND reservation_id = ?', Number(b.payment_id) || 0, r.id);
@@ -249,11 +293,21 @@ export function openStore(file) {
       return {};
     },
   };
-  const act = atomic((id, action, b, who) => {
+  const actSaved = atomic((id, action, b, who) => {
     need(Object.hasOwn(ACTIONS, action), 'Unknown action.', 404);
-    const r = findReservation(id);
-    update('reservations', r.id, { ...ACTIONS[action](r, b, who), version: r.version + 1 });
+    const r = findReservation(id), changes = ACTIONS[action](r, b, who);
+    update('reservations', r.id, { ...changes, version: r.version + 1 });
+    return 'licence_photo' in changes ? r.licence_photo : null;
   });
+  const act = (id, action, b, who) => {
+    const replaced = actSaved(id, action, b, who);
+    if (replaced) photos.remove(replaced); // only once the change is saved
+  };
+  const licencePhoto = id => {
+    const { licence_photo: name } = findReservation(id), bytes = name && photos.read(name);
+    need(bytes, 'There is no licence photo for this reservation.', 404);
+    return bytes;
+  };
 
   const saveVehicle = atomic((id, b, who) => {
     const old = id ? findVehicle(id) : null;
@@ -319,9 +373,9 @@ export function openStore(file) {
     });
     const reservations = all(`SELECT * FROM reservations WHERE status IN ('request','confirmed','out')
       UNION ALL SELECT * FROM (SELECT * FROM reservations WHERE status IN ('returned','cancelled') ORDER BY to_at DESC LIMIT 1000)`)
-      .map(({ web_key, paid, ...r }) => {
+      .map(({ web_key, paid, licence_photo, ...r }) => {
         const total = r.agreed ?? r.rate * r.days + r.fee, got = received.get(r.id) ?? 0;
-        return { ...r, ref: ref(r.id), total, received: got / 100, due: r.status === 'cancelled' ? 0 : Math.round(total * 100 - got) / 100, late: r.status === 'out' && r.to_at < at };
+        return { ...r, photo: !!licence_photo, ref: ref(r.id), total, received: got / 100, due: r.status === 'cancelled' ? 0 : Math.round(total * 100 - got) / 100, late: r.status === 'out' && r.to_at < at };
       });
     const vehicles = all('SELECT * FROM vehicles ORDER BY model_id, plate').map(v => {
       const mine = reservations.filter(r => r.vehicle_id === v.id);
@@ -338,5 +392,5 @@ export function openStore(file) {
   const websiteCatalogue = () => `const BACKEND = true;\nconst XCD_PER_USD = ${XCD_PER_USD};\nconst LOCATIONS = ${JSON.stringify(LOCATIONS)};\nconst RETURN_FEES = ${JSON.stringify(RETURN_FEES)};\nconst VEHICLES = ${
     JSON.stringify(all('SELECT * FROM models WHERE on_site = 1 ORDER BY rowid').map(({ on_site, ...m }) => m))};\n`;
 
-  return { db, get, run, insert, snapshot, history, websiteCatalogue, addFromWebsite, addReservation, editReservation, act, saveVehicle, setState, saveJob, saveModel, importRows: makeImport({ db, all, get, insert, log, checkFree, ref }) };
+  return { db, get, run, insert, snapshot, history, websiteCatalogue, addFromWebsite, addReservation, editReservation, act, licencePhoto, saveVehicle, setState, saveJob, saveModel, importRows: makeImport({ db, all, get, insert, log, checkFree, ref }) };
 }

@@ -60,7 +60,7 @@ export function createApp({ store, demo = false, trustProxy = false, setupCode =
     if (!/^application\/json/.test(req.headers['content-type'] || '')) throw new Problem('Send JSON.', 415);
     if (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host) throw new Problem('Requests from other sites are not allowed.', 403);
     let size = 0; const parts = [];
-    for await (const part of req) { if ((size += part.length) > max) throw new Problem('That is too much text.', 413); parts.push(part); }
+    for await (const part of req) { if ((size += part.length) > max) throw new Problem('That is too big to send.', 413); parts.push(part); }
     let body;
     try { body = JSON.parse(Buffer.concat(parts).toString()); } catch { /* handled below */ }
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Problem('Send a JSON object.');
@@ -72,13 +72,12 @@ export function createApp({ store, demo = false, trustProxy = false, setupCode =
     const id = area !== 'models' && /^\d+$/.test(rawId ?? '') ? Number(rawId) : rawId; // so CA-1000 + id is a sum, not joined text
     const ip = (trustProxy && req.headers['x-forwarded-for']?.split(',').pop().trim()) || req.socket.remoteAddress;
     const route = `${req.method} ${area}`;
-    const body = req.method === 'GET' ? {} : await readBody(req, area === 'import' && currentUser(req) ? 16e6 : 32768); // only signed-in staff may send big files
+    if (route === 'POST bookings') limit(`book ${ip}`, 12, 60, 'Too many requests from your connection. Please call us instead.'); // before reading, as a booking can carry a photo
+    const photo = route === 'POST bookings' || (route === 'POST reservations' && action === 'photo' && currentUser(req));
+    const body = req.method === 'GET' ? {} : await readBody(req, area === 'import' && currentUser(req) ? 16e6 : photo ? 42e5 : 32768); // only signed-in staff may send big files
 
     // Open to everyone
-    if (route === 'POST bookings') {
-      limit(`book ${ip}`, 12, 60, 'Too many requests from your connection. Please call us instead.');
-      return store.addFromWebsite(body);
-    }
+    if (route === 'POST bookings') return store.addFromWebsite(body);
     if (route === 'GET session') return { user: currentUser(req)?.name ?? null, setup: needsSetup(), demo };
     if (route === 'POST setup') {
       limit(`setup ${ip}`, 10, 15, 'Too many tries. Wait 15 minutes.');
@@ -115,6 +114,7 @@ export function createApp({ store, demo = false, trustProxy = false, setupCode =
         return { ok: true };
       }
       case 'GET state': return store.snapshot();
+      case 'GET licence/id': return store.licencePhoto(id); // the picture itself, not JSON
       case 'GET history/id/action': return store.history(id, action);
       case 'POST reservations': return changed(store.addReservation(body, who));
       case 'PUT reservations/id': return changed(store.editReservation(id, body, who));
@@ -173,6 +173,7 @@ export function createApp({ store, demo = false, trustProxy = false, setupCode =
       reply = { error: status === 500 ? 'Something went wrong on the server. Try again.' : e.message };
       if (status === 500) console.error(now(), req.method, url.pathname, e);
     }
+    if (Buffer.isBuffer(reply)) { res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store' }); return res.end(reply); }
     res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(reply));
   });
@@ -193,7 +194,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const demo = process.argv.includes('--demo');
   const dir = process.env.DATA_DIR || path.join(ROOT, 'data');
   if (!demo) mkdirSync(dir, { recursive: true });
-  const store = openStore(demo ? ':memory:' : path.join(dir, 'fleet.db'));
+  const store = openStore(demo ? ':memory:' : path.join(dir, 'fleet.db'), { photoDir: demo ? null : path.join(dir, 'licences') });
   if (demo) fillDemo(store);
   if (process.argv.includes('--reset-login')) {
     store.run('DELETE FROM sessions'); store.run('DELETE FROM users');

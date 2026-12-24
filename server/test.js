@@ -1,6 +1,9 @@
 // npm test: runs against a temporary in-memory database, never the real one.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { openStore, now } from './store.js';
 import { readDate, readMoney } from './import.js';
 import { createApp } from './server.js';
@@ -149,6 +152,53 @@ test('server: sign-in, privacy and files', async t => {
   assert.equal((await post('/api/bookings', { ...guest(), key: 'k' })).status, 200);
   for (let i = 0; i < 12; i++) await post('/api/bookings', { ...guest(), key: `k${i}` });
   assert.equal((await post('/api/bookings', { ...guest(), key: 'z' })).status, 429);
+});
+
+const PHOTO = `data:image/jpeg;base64,${Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200)]).toString('base64')}`;
+const driver = { dob: '1990-02-03', address: '1 Test Street', licence_no: 'T-1', licence_country: 'Testland', licence_expiry: '2099-01-01' };
+test('driver details are optional, checked, and kept when staff edit something else', () => {
+  const { s, one } = setup(), web = more => s.addFromWebsite({ ...guest(more), key: Object.keys(more).join() || 'none' });
+  web({});
+  assert.throws(() => web({ dob: '2024-01-01' }), /year of birth/);
+  assert.throws(() => web({ licence_expiry: now(3 * D).slice(0, 10) }), /valid until/);
+  assert.throws(() => web({ photo: 'data:image/jpeg;base64,PHN2Zz4=' }), /JPG or PNG/);
+  assert.throws(() => web({ photo: PHOTO.replace('jpeg', 'svg+xml') }), /JPG or PNG/);
+  const id = s.addReservation(guest(driver), 'T');
+  s.editReservation(id, guest({ first: 'New', version: 1 }), 'T');
+  assert.deepEqual(Object.fromEntries(Object.keys(driver).map(k => [k, one(id)[k]])), driver);
+  s.editReservation(id, guest({ ...driver, dob: '', version: 2 }), 'T');
+  assert.equal(one(id).dob, null);
+});
+test('licence photos are saved as private files, and deleting one removes the file', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'licences-')), files = () => readdirSync(dir).length;
+  try {
+    const s = openStore(':memory:', { photoDir: dir });
+    s.addFromWebsite({ ...guest(driver), photo: PHOTO, key: 'k' });
+    s.addFromWebsite({ ...guest(driver), photo: PHOTO, key: 'k' });
+    const r = s.snapshot().reservations[0];
+    assert.deepEqual([files(), r.photo, 'licence_photo' in r, s.licencePhoto(r.id)[0]], [1, true, false, 0xff]);
+    s.act(r.id, 'photo', { photo: PHOTO }, 'T');
+    assert.equal(files(), 1);
+    s.act(r.id, 'unphoto', {}, 'T');
+    assert.equal(files(), 0);
+    assert.throws(() => s.licencePhoto(r.id), /no licence photo/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+test('server: only signed-in staff can open a licence photo', async t => {
+  const store = openStore(':memory:'), app = createApp({ store, setupCode: 'code' });
+  await new Promise(r => app.server.listen(0, '127.0.0.1', r));
+  t.after(() => app.server.close());
+  const base = `http://127.0.0.1:${app.server.address().port}/api/`;
+  const post = (url, body, headers) => fetch(base + url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+  const big = `data:image/jpeg;base64,${Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(1e6)]).toString('base64')}`;
+  assert.equal((await post('bookings', { ...guest(), key: 'k', photo: big })).status, 200);
+  const { id } = store.snapshot().reservations[0];
+  assert.equal((await fetch(`${base}licence/${id}`)).status, 401);
+  assert.equal((await post(`reservations/${id}/unphoto`, {})).status, 401);
+  const cookie = (await post('setup', { name: 'Owner', email: 'o@example.com', password: 'fixture-pass-1', code: 'code' })).headers.get('set-cookie').split(';')[0];
+  const res = await fetch(`${base}licence/${id}`, { headers: { cookie } });
+  assert.deepEqual([res.status, res.headers.get('content-type'), res.headers.get('cache-control'), (await res.arrayBuffer()).byteLength], [200, 'image/jpeg', 'no-store', 1e6 + 4]);
+  assert.equal((await fetch(`${base}licence/999`, { headers: { cookie } })).status, 404);
 });
 
 const bring = (s, kind, rows, more) => s.importRows(kind, { rows, order: 'mdy', currency: 'XCD', commit: true, ...more }, 'T');

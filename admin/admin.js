@@ -37,7 +37,7 @@ const rStatus = r => (r.late ? 'late' : r.status);
 async function api(url, data, method = data ? 'POST' : 'GET') {
   let res;
   try {
-    res = await fetch(`/api/${url}`, { method, signal: AbortSignal.timeout(20000), ...(data ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) } : {}) });
+    res = await fetch(`/api/${url}`, { method, signal: AbortSignal.timeout(data?.photo ? 90000 : 20000), ...(data ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) } : {}) });
   } catch { throw new Error("Can't reach the server. Check your connection and try again."); }
   const reply = await res.json().catch(() => ({ error: 'The server sent an unexpected reply. Try again.' }));
   if (res.status === 401 && !$('#app').hidden) { sheet.close(); gate(false, 'You were signed out. Sign in again.'); }
@@ -232,6 +232,8 @@ function customers() {
     if (!c) people.push(c = { key: ids[0], first: x.first, last: x.last, name, phone: x.phone, email: x.email, notes: '', list: [] });
     ids.forEach(i => found.has(i) || found.set(i, c));
     c.phone ||= x.phone; c.email ||= x.email;
+    c.dob ||= x.dob; c.address ||= x.address;
+    if (x.licence_no && !c.licence_no) Object.assign(c, { licence_no: x.licence_no, licence_country: x.licence_country, licence_expiry: x.licence_expiry });
     if (r) c.list.push(r); else c.notes ||= x.notes;
   };
   [...S.reservations].sort((x, y) => y.id - x.id).forEach(r => add(r, r));
@@ -341,6 +343,18 @@ function carOptions(modelId, from, to, exceptId, current) {
     .filter(([id]) => id !== '' || !current);
 }
 
+const longDate = d => fmt(d, { day: 'numeric', month: 'long', year: 'numeric' });
+const licence = x => [x.licence_no, x.licence_country, x.licence_expiry && `expires ${longDate(x.licence_expiry)}`].filter(Boolean).join(', ');
+function driver(r) {
+  const live = ['request', 'confirmed', 'out'].includes(r.status), missing = [[r.dob, 'date of birth'], [r.address, 'address'], [r.licence_no, 'licence number'], [r.licence_expiry, 'licence expiry'], [r.photo, 'licence photo']].filter(([v]) => !v).map(([, t]) => t);
+  const fact = (t, d) => (d ? `<div><dt>${t}</dt><dd>${d}</dd></div>` : '');
+  return `<section class="pay" id="driver"><h3>Driver</h3>
+    <dl class="facts">${fact('Date of birth', r.dob && longDate(r.dob))}${fact('Address', esc(r.address))}${fact('Licence', esc(licence(r)))}</dl>
+    ${r.licence_expiry && r.licence_expiry < r.to_at.slice(0, 10) ? '<p class="warn">This licence runs out before the car is due back.</p>' : ''}
+    ${live && missing.length ? `<p class="muted">Still missing: ${missing.join(', ')}.</p>` : ''}
+    ${r.photo ? `<a class="licence" href="/api/licence/${r.id}" target="_blank" rel="noopener"><img src="/api/licence/${r.id}?v=${r.version}" alt="Driver's licence of ${esc(guest(r))}. Opens full size."></a>` : ''}
+    ${error}<div class="row"><label class="quiet upload"><input type="file" class="vh" accept="image/jpeg,image/png,image/webp" data-photo>${r.photo ? 'Replace photo' : 'Add licence photo'}</label>${r.photo ? '<button class="quiet" data-unphoto>Delete photo</button>' : ''}</div></section>`;
+}
 function openReservation(id) {
   const r = booking(id);
   if (!r) return;
@@ -376,6 +390,7 @@ function openReservation(id) {
       ${fact('Total', `<strong>${money(r.total, r.currency)}</strong>`)}${fact('Plan to pay', PAY[r.pay])}${fact('Came from', r.source === 'web' ? 'Website' : r.source === 'import' ? `Old system, number ${esc(r.old_ref)}` : 'Staff')}
     </dl>
     ${live ? '<div class="below"><button class="quiet" data-edit>Edit details</button></div>' : ''}
+    ${driver(r)}
     ${payments(r)}
     <div class="log"></div>`);
   body.dataset.res = id;
@@ -396,7 +411,7 @@ function openCustomer(key) {
   if (!c) return;
   const owes = cur => Math.round(c.list.filter(r => r.currency === cur && r.due > 0 && ['out', 'returned'].includes(r.status)).reduce((n, r) => n + r.due * 100, 0)) / 100;
   const owed = ['USD', 'XCD'].filter(owes).map(cur => money(owes(cur), cur)).join(' and ');
-  open(c.name, `<p class="muted">${plural(kept(c).length, 'booking')}</p>`, `<dl class="facts">${c.phone ? `<div><dt>Phone</dt><dd>${phoneLink(c.phone)}</dd></div>` : ''}${c.notes ? `<div><dt>Notes</dt><dd>${esc(c.notes)}</dd></div>` : ''}${c.email ? `<div><dt>Email</dt><dd><a href="mailto:${esc(encodeURIComponent(c.email))}">${esc(c.email)}</a></dd></div>` : ''}${owed ? `<div><dt>Still to pay</dt><dd class="warn">${owed}</dd></div>` : ''}
+  open(c.name, `<p class="muted">${plural(kept(c).length, 'booking')}</p>`, `<dl class="facts">${c.phone ? `<div><dt>Phone</dt><dd>${phoneLink(c.phone)}</dd></div>` : ''}${c.notes ? `<div><dt>Notes</dt><dd>${esc(c.notes)}</dd></div>` : ''}${c.email ? `<div><dt>Email</dt><dd><a href="mailto:${esc(encodeURIComponent(c.email))}">${esc(c.email)}</a></dd></div>` : ''}${c.dob ? `<div><dt>Date of birth</dt><dd>${longDate(c.dob)}</dd></div>` : ''}${c.address ? `<div><dt>Address</dt><dd>${esc(c.address)}</dd></div>` : ''}${c.licence_no ? `<div><dt>Licence</dt><dd>${esc(licence(c))}</dd></div>` : ''}${owed ? `<div><dt>Still to pay</dt><dd class="warn">${owed}</dd></div>` : ''}
     ${c.list.map(r => `<div><dt>${day(r.from_at)}</dt><dd><button class="link" data-res="${r.id}">${r.ref}</button> ${esc(modelName(r.vehicle_id ? vehicle(r.vehicle_id).model_id : r.model_id))}\n${status(rStatus(r))}</dd></div>`).join('')}</dl>
     <div class="below"><button class="btn" data-again="${esc(key)}">New reservation for ${esc(c.first)}</button></div>`);
 }
@@ -437,6 +452,10 @@ function editReservation(id, start = {}) {
       ${field('first', 'First name', r.first, 'required')}${field('last', 'Last name', r.last, 'required')}${field('phone', 'Phone', r.phone, 'type="tel" required')}${field('email', 'Email (optional)', r.email, 'type="email"')}
       ${field('arrival', 'Flight or ferry (optional)', r.arrival)}${pick('gear', 'Transmission', ['No preference', 'Automatic', 'Manual'], r.gear)}
       ${pick('baby', 'Baby chairs', ['0', '1', '2', '3'], r.baby)}${pick('booster', 'Booster seats', ['0', '1', '2', '3'], r.booster)}${area('notes', 'Notes (optional)', r.notes)}</fieldset>
+    <fieldset><legend>Driver (optional)</legend>
+      ${field('dob', 'Date of birth', r.dob, 'type="date"')}${field('licence_no', 'Licence number', r.licence_no, 'maxlength="40" autocomplete="off"')}
+      ${field('licence_country', 'Country that issued it', r.licence_country, 'maxlength="60"')}${field('licence_expiry', 'Licence expiry', r.licence_expiry, 'type="date"')}
+      ${area('address', 'Home address', r.address)}${id ? '' : '<p class="wide muted">You can add a photo of the licence after saving.</p>'}</fieldset>
     <fieldset><legend>Payment</legend>
       ${pick('currency', 'Currency', [['USD', 'US dollars'], ['XCD', 'EC dollars']], r.currency)}${pick('pay', 'How they will pay', Object.entries(PAY), r.pay)}
       ${field('agreed', 'Agreed total, if different from below (optional)', r.agreed ?? '', 'inputmode="decimal"', 'wide')}</fieldset>
@@ -519,7 +538,8 @@ document.addEventListener('click', e => {
   if (d.job) return editJob(Number(d.job));
   if (d.jobfor) return editJob(null, { vehicle_id: Number(d.jobfor) });
   if (d.open === 'job') return S.vehicles.length ? editJob() : editVehicle();
-  if (d.again) { const { first, last, phone, email } = customers().find(c => c.key === d.again); return editReservation(null, { first, last, phone, email }); }
+  if (d.again) { const { first, last, phone, email, dob, address, licence_no, licence_country, licence_expiry } = customers().find(c => c.key === d.again); return editReservation(null, { first, last, phone, email, dob, address, licence_no, licence_country, licence_expiry }); }
+  if ('unphoto' in d) return confirm('Delete this licence photo? This cannot be undone.') && change($('#driver'), `reservations/${resId}/unphoto`, {}, 'POST', 'Photo deleted', () => openReservation(resId));
   if (d.csv) return download(d.csv);
   if ('print' in d) return print();
   if (d.jump) return $(`#${d.jump}`).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
@@ -542,6 +562,12 @@ document.addEventListener('click', e => {
   if (d.ready) return change(scope, `vehicles/${d.ready}/state`, { state: 'ready' }, 'POST', 'Marked ready', () => sheet.open && openReservation(resId));
   if (d.cal) { calStart = d.cal === '0' ? null : calStart + d.cal * DAY; render(); return $(`[data-cal="${d.cal}"]`).focus(); }
   if (d.filter) { filter = d.filter; query = ''; render(); return $(`[data-filter="${d.filter}"]`).focus(); }
+});
+body.addEventListener('change', async e => {
+  if (!('photo' in e.target.dataset) || !e.target.files[0]) return;
+  const id = Number(body.dataset.res), box = $('#driver');
+  try { await change(box, `reservations/${id}/photo`, { photo: await shrinkPhoto(e.target.files[0]) }, 'POST', 'Photo saved', () => openReservation(id)); }
+  catch (err) { $('.err', box).textContent = err.message; }
 });
 body.addEventListener('submit', e => {
   const { act } = e.target.dataset;
